@@ -90,6 +90,15 @@ create or replace function public.apply_accepted_swap()
 returns trigger language plpgsql security definer set search_path = public
 as $$
 begin
+  if new.fixture_id is distinct from old.fixture_id
+     or new.requested_by is distinct from old.requested_by
+     or new.replaced_player is distinct from old.replaced_player
+     or new.replacement_player is distinct from old.replacement_player then
+    raise exception 'Swap request participants and fixture cannot be changed';
+  end if;
+  if new.status not in ('accepted','declined') then
+    raise exception 'Only accept or decline is allowed for a pending swap';
+  end if;
   if new.status = 'accepted' and old.status = 'pending' then
     if auth.uid() <> new.replacement_player then
       raise exception 'Only the invited replacement player can accept this swap';
