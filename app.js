@@ -1,6 +1,11 @@
 const KEY='purecold-league-v1';
 const blank=()=>({players:[],matches:[],kills:[],killerResults:[],sessions:[],archives:[],swaps:[],closed:false,season:2027});
-let data={...blank(),...JSON.parse(localStorage.getItem(KEY)||'{}')};
+let data=blank();
+try{
+  const stored=JSON.parse(localStorage.getItem(KEY)||'{}');
+  if(stored&&typeof stored==='object'&&!Array.isArray(stored))data={...data,...stored};
+}catch(error){console.warn('Purecold saved data could not be loaded; starting a fresh local preview.',error)}
+
 if(!Array.isArray(data.sessions)||!data.sessions.length)data.sessions=makeSessions(data.season||2027);
 for(const k of ['players','matches','kills','killerResults','archives','swaps'])if(!Array.isArray(data[k]))data[k]=[];
 const $=id=>document.getElementById(id);
@@ -35,5 +40,18 @@ $('killerForm').addEventListener('submit',e=>{e.preventDefault();if(data.closed)
 $('swapForm').addEventListener('submit',e=>{e.preventDefault();let matchId=$('swapMatch').value,from=$('swapFrom').value,to=$('swapTo').value,m=data.matches.find(x=>x.id===matchId);if(!m||m.status!=='scheduled'||!from||!to||from===to||![m.a,m.b].includes(from))return alert('Choose the player being replaced and a different substitute.');if(data.swaps.some(s=>s.matchId===matchId&&s.status==='pending'))return alert('This match already has a pending swap request.');data.swaps.push({id:uid(),matchId,from,to,status:'pending',requestedAt:new Date().toISOString()});e.target.closest('dialog').close();save()});
 $('p1').addEventListener('change',()=>playerSelect('p2',$('p1').value));
 render();
-// Explicit, mobile-friendly navigation handler.
-document.querySelector('.tabs').addEventListener('click',e=>{const button=e.target.closest('button[data-tab]');if(!button)return;e.preventDefault();view(button.dataset.tab);document.querySelectorAll('.tabs button[data-tab]').forEach(tab=>tab.classList.toggle('active',tab===button));});
+// Register navigation before form setup so a separate form error cannot disable the tabs.
+window.view=view;
+document.querySelector('.tabs')?.addEventListener('click',e=>{
+  const button=e.target.closest('button[data-tab]');
+  if(!button)return;
+  e.preventDefault();
+  try{
+    view(button.dataset.tab);
+    document.querySelectorAll('.tabs button[data-tab]').forEach(tab=>tab.classList.toggle('active',tab===button));
+  }catch(error){
+    console.error('Purecold navigation error:',error);
+    const content=$('content');
+    if(content)content.innerHTML='<div class="panel"><h2>That section could not load</h2><p class="muted">Please refresh the page. Your saved preview data has not been intentionally changed.</p></div>';
+  }
+});
