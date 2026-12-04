@@ -145,6 +145,7 @@ drop policy if exists "Players request swaps" on public.swap_requests;
 create policy "Players request swaps" on public.swap_requests for insert to authenticated
 with check (
   requested_by = auth.uid()
+  and requested_by = replaced_player
   and exists (
     select 1 from public.fixtures f
     where f.id = fixture_id and f.status = 'scheduled'
@@ -184,3 +185,26 @@ grant select on public.profiles, public.seasons, public.sessions, public.fixture
 grant insert, update on public.profiles to authenticated;
 grant insert, update on public.swap_requests to authenticated;
 grant all on public.seasons, public.sessions, public.fixtures, public.killer_results to authenticated;
+
+
+-- Seed the agreed 2027 season and weekly session calendar.
+insert into public.seasons(year, start_date, end_date, status)
+values (2027, date '2027-01-04', date '2027-12-24', 'active')
+on conflict (year) do nothing;
+
+insert into public.sessions(season_id, session_date, match_type, slot)
+select s.id, days.session_date::date, '301', slots.slot
+from public.seasons s
+cross join generate_series(date '2027-01-04', date '2027-12-24', interval '1 day') as days(session_date)
+cross join (values ('Break'), ('Lunch')) as slots(slot)
+where s.year = 2027
+  and extract(isodow from days.session_date) in (1,2,3,5)
+on conflict (season_id, session_date, match_type, slot) do nothing;
+
+insert into public.sessions(season_id, session_date, match_type, slot)
+select s.id, days.session_date::date, 'Killer', 'All together'
+from public.seasons s
+cross join generate_series(date '2027-01-04', date '2027-12-24', interval '1 day') as days(session_date)
+where s.year = 2027
+  and extract(isodow from days.session_date) = 4
+on conflict (season_id, session_date, match_type, slot) do nothing;
