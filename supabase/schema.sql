@@ -58,6 +58,8 @@ create table if not exists public.swap_requests (
   check (replaced_player <> replacement_player)
 );
 
+create unique index if not exists one_pending_swap_per_fixture on public.swap_requests(fixture_id) where status = 'pending';
+
 create table if not exists public.killer_results (
   id uuid primary key default gen_random_uuid(),
   session_id uuid not null unique references public.sessions(id),
@@ -71,10 +73,10 @@ returns boolean language sql stable security definer set search_path = public
 as $$ select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin') $$;
 
 create or replace function public.guard_profile_role()
-returns trigger language plpgsql security definer set search_path = public
-as $$
+returns trigger language plpgsql set search_path = public
+as $
 begin
-  if new.role is distinct from old.role and not public.is_league_admin() then
+  if new.role is distinct from old.role and not public.is_league_admin() and current_user not in ('postgres','supabase_admin','service_role') then
     raise exception 'Only a league admin can change player roles';
   end if;
   return new;
