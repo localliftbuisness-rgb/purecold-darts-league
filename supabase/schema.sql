@@ -74,7 +74,7 @@ as $$ select exists (select 1 from public.profiles where id = auth.uid() and rol
 
 create or replace function public.guard_profile_role()
 returns trigger language plpgsql set search_path = public
-as $
+as $$
 begin
   if new.role is distinct from old.role and not public.is_league_admin() and current_user not in ('postgres','supabase_admin','service_role') then
     raise exception 'Only a league admin can change player roles';
